@@ -1,5 +1,11 @@
 # Changelog
 
+## 0.3.0 — 2026-12-12
+
+- Support DSH Web starting at 0.2.3-alpha.2 in the 0.2 line and 0.3.0-rc.1 in the 0.3 line.
+- Add on-demand GitHub release checks, version selection and reinstall in Settings → Project resources. The host owns installation and compatibility checks.
+- Ship built host and browser modules in Git tags and test representative DSH versions daily.
+
 ## 0.2.0 — 2026-11-23
 
 - Target DSH Web 0.2.3-alpha.2 and declare the tested host version in engines.dsh.

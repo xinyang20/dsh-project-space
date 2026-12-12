@@ -1,12 +1,12 @@
 {
   "name": "dsh-project-space",
-  "version": "0.2.0",
+  "version": "0.3.0",
   "private": false,
   "type": "module",
   "packageManager": "pnpm@10.33.2",
   "engines": {
     "node": "^24.22.3 || >=26.13.1",
-    "dsh": "0.2.3-alpha.2"
+    "dsh": ">=0.2.3-alpha.2 <0.3.0-0 || >=0.3.0-rc.1 <0.4.0-0"
   },
   "description": "Project reference files and deliverables for DeepSeek Harness.",
   "license": "MIT",
@@ -40,7 +40,9 @@
     "react": "18.3.1",
     "tsx": "4.22.4",
     "typescript": "6.0.3",
-    "@deepseek-ai/cordis-plugin-group": "~1.2.0-alpha.1"
+    "@deepseek-ai/cordis-plugin-group": "~1.2.0-alpha.1",
+    "@deepseek-ai/dsh-client-ui-settings": "0.2.3-alpha.2",
+    "semver": "7.8.5"
   },
   "main": "./lib/index.js",
   "exports": {
@@ -72,36 +74,39 @@
   "scripts": {
     "build": "node scripts/build.mjs",
     "typecheck": "tsc --noEmit && tsc -p tsconfig.client.json --noEmit",
-    "test": "node scripts/run.mjs pnpm exec tsx --test tests/store.test.ts tests/http.test.ts",
+    "test": "node scripts/run.mjs pnpm exec tsx --test tests/store.test.ts tests/http.test.ts tests/updates.test.ts tests/compatibility.test.mjs",
     "test:host": "node scripts/run.mjs pnpm exec tsx --test tests/host.test.ts",
     "dev:isolated": "node scripts/dsh.mjs --profile web --patch .runtime/local.patch.yml --no-open --port 39393",
-    "check": "pnpm run typecheck && pnpm run build && pnpm run test && pnpm run test:host",
+    "check": "pnpm run check:ci",
     "dsh": "node scripts/dsh.mjs",
     "test:browser": "node scripts/browser-check.mjs",
     "test:browser:deep": "node scripts/browser-deep-check.mjs",
-    "prepare": "pnpm run build",
-    "check:ci": "pnpm run typecheck && pnpm run build && pnpm run test"
+    "check:ci": "pnpm run typecheck && pnpm run build && pnpm run test",
+    "prepack": "pnpm run build",
+    "check:host": "node scripts/check-host.mjs",
+    "verify-package": "node scripts/verify-package.mjs"
   },
   "peerDependencies": {
     "@deepseek-ai/cordis": "~4.2.0-alpha.1",
-    "@deepseek-ai/dsh-api-session-controller": "0.2.3-alpha.2",
-    "@deepseek-ai/dsh-api-workspace-controller": "0.2.3-alpha.2",
-    "@deepseek-ai/dsh-attachment": "0.2.3-alpha.2",
-    "@deepseek-ai/dsh-client-locale": "0.2.3-alpha.2",
-    "@deepseek-ai/dsh-client-store": "0.2.3-alpha.2",
-    "@deepseek-ai/dsh-client-ui-conversation": "0.2.3-alpha.2",
-    "@deepseek-ai/dsh-client-ui-layout": "0.2.3-alpha.2",
-    "@deepseek-ai/dsh-client-ui-renderer": "0.2.3-alpha.2",
-    "@deepseek-ai/dsh-client-ui-session": "0.2.3-alpha.2",
-    "@deepseek-ai/dsh-client-ui-sidebar": "0.2.3-alpha.2",
-    "@deepseek-ai/dsh-client-ui-slots": "0.2.3-alpha.2",
-    "@deepseek-ai/dsh-client-ui-workspace": "0.2.3-alpha.2",
-    "@deepseek-ai/dsh-host-webserver": "0.2.3-alpha.2",
-    "@deepseek-ai/dsh-llm": "0.2.3-alpha.2",
-    "@deepseek-ai/dsh-session": "0.2.3-alpha.2",
-    "@deepseek-ai/dsh-session-persistence": "0.2.3-alpha.2",
-    "@deepseek-ai/dsh-tools": "0.2.3-alpha.2",
-    "@deepseek-ai/dsh-workspace": "0.2.3-alpha.2"
+    "@deepseek-ai/dsh-api-session-controller": ">=0.2.3-alpha.2 <0.3.0-0 || >=0.3.0-rc.1 <0.4.0-0",
+    "@deepseek-ai/dsh-api-workspace-controller": ">=0.2.3-alpha.2 <0.3.0-0 || >=0.3.0-rc.1 <0.4.0-0",
+    "@deepseek-ai/dsh-attachment": ">=0.2.3-alpha.2 <0.3.0-0 || >=0.3.0-rc.1 <0.4.0-0",
+    "@deepseek-ai/dsh-client-locale": ">=0.2.3-alpha.2 <0.3.0-0 || >=0.3.0-rc.1 <0.4.0-0",
+    "@deepseek-ai/dsh-client-store": ">=0.2.3-alpha.2 <0.3.0-0 || >=0.3.0-rc.1 <0.4.0-0",
+    "@deepseek-ai/dsh-client-ui-conversation": ">=0.2.3-alpha.2 <0.3.0-0 || >=0.3.0-rc.1 <0.4.0-0",
+    "@deepseek-ai/dsh-client-ui-layout": ">=0.2.3-alpha.2 <0.3.0-0 || >=0.3.0-rc.1 <0.4.0-0",
+    "@deepseek-ai/dsh-client-ui-renderer": ">=0.2.3-alpha.2 <0.3.0-0 || >=0.3.0-rc.1 <0.4.0-0",
+    "@deepseek-ai/dsh-client-ui-session": ">=0.2.3-alpha.2 <0.3.0-0 || >=0.3.0-rc.1 <0.4.0-0",
+    "@deepseek-ai/dsh-client-ui-sidebar": ">=0.2.3-alpha.2 <0.3.0-0 || >=0.3.0-rc.1 <0.4.0-0",
+    "@deepseek-ai/dsh-client-ui-slots": ">=0.2.3-alpha.2 <0.3.0-0 || >=0.3.0-rc.1 <0.4.0-0",
+    "@deepseek-ai/dsh-client-ui-workspace": ">=0.2.3-alpha.2 <0.3.0-0 || >=0.3.0-rc.1 <0.4.0-0",
+    "@deepseek-ai/dsh-host-webserver": ">=0.2.3-alpha.2 <0.3.0-0 || >=0.3.0-rc.1 <0.4.0-0",
+    "@deepseek-ai/dsh-llm": ">=0.2.3-alpha.2 <0.3.0-0 || >=0.3.0-rc.1 <0.4.0-0",
+    "@deepseek-ai/dsh-session": ">=0.2.3-alpha.2 <0.3.0-0 || >=0.3.0-rc.1 <0.4.0-0",
+    "@deepseek-ai/dsh-session-persistence": ">=0.2.3-alpha.2 <0.3.0-0 || >=0.3.0-rc.1 <0.4.0-0",
+    "@deepseek-ai/dsh-tools": ">=0.2.3-alpha.2 <0.3.0-0 || >=0.3.0-rc.1 <0.4.0-0",
+    "@deepseek-ai/dsh-workspace": ">=0.2.3-alpha.2 <0.3.0-0 || >=0.3.0-rc.1 <0.4.0-0",
+    "@deepseek-ai/dsh-client-ui-settings": ">=0.2.3-alpha.2 <0.3.0-0 || >=0.3.0-rc.1 <0.4.0-0"
   },
   "dependencies": {
     "@deepseek-ai/dsh-home-paths": "0.2.3-alpha.2"

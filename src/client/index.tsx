@@ -14,12 +14,17 @@ import type { WorkspaceId } from '@deepseek-ai/dsh-workspace/types';
 import type { Resource, ResourceRole } from '../shared.js';
 import { Library } from './controller.js';
 import { SpacePage, type PageInjected } from './page.js';
-import { css } from './style.js';
+import type {} from '@deepseek-ai/dsh-client-ui-settings/client';
+import { createUpdater, pluginId } from './updates.js';
+import { connectPluginManager } from './compatibility.js';
+import { UpdatePanel } from './update-panel.js';
+import { css, updateCss } from './style.js';
 import { zh, en, type Key } from './locales.js';
 
 declare module '@deepseek-ai/dsh-client-ui-slots' { interface LocaleNamespaceMap { 'dsh-space': Key } }
 declare module '@deepseek-ai/dsh-api-session-controller/client' { interface SessionReferenceSourceMap { spaceResource: unknown } }
-const PANEL = 'dsh-project-space' as MainPanelId;
+declare const __SPACE_VERSION__: string;
+const PANEL = pluginId as MainPanelId;
 export const inject = ['slots', 'layout', 'locale', 'sessions', 'uiWorkspace', 'conversation', 'uiSession'];
 function SpaceIcon(props: PropsRuntime<'sidebar.panellist'>) { return <svg width={props.size} height={props.size} viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.6" aria-hidden="true"><path d="M3 7h7l2 2h9v11H3z" /><path d="M3 7V4h7l2 3h7v2" /></svg>; }
 interface Actions { load: (id?: string) => Promise<void>; register: Library['register']; upload: Library['upload']; remove: Library['remove'] }
@@ -29,7 +34,7 @@ function Page(props: PropsRuntime<'main'> & InjectFace<Face> & import('@deepseek
 export function apply(ctx: Context): void {
   ctx.effect(() => ctx.locale.register('dsh-space', 'zh', zh));
   ctx.effect(() => ctx.locale.register('dsh-space', 'en', en));
-  ctx.effect(() => { const style = document.createElement('style'); style.textContent = css; document.head.append(style); return () => style.remove(); });
+  ctx.effect(() => { const style = document.createElement('style'); style.textContent = css + updateCss; document.head.append(style); return () => style.remove(); });
   const library = new Library();
   ctx.effect(() => () => library.dispose());
   const current = () => Object.values(ctx.sessions.list.getSnapshot().byId).find(row => (row.retainedBy.mainView ?? 0) > 0);
@@ -61,5 +66,11 @@ export function apply(ctx: Context): void {
   };
   ctx.slots.inject('main', () => ctx.slots.register({ name: 'main', key: PANEL, locale: 'dsh-space', inject: () => face }, Page));
   ctx.slots.inject('sidebar.panellist', () => ctx.slots.register({ name: 'sidebar.panellist', id: PANEL, order: 35, label: () => ctx.locale.bind('dsh-space')('panel') }, SpaceIcon));
+  const updater = createUpdater(__SPACE_VERSION__);
+  connectPluginManager(ctx, updater.connect);
+  ctx.slots.inject('settings.section', () => ctx.slots.register({
+    name: 'settings.section', id: pluginId, order: 110, locale: 'dsh-space',
+    label: () => ctx.locale.bind('dsh-space')('panel'), inject: () => ({ updater }),
+  }, UpdatePanel));
   void library.load();
 }

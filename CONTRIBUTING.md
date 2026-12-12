@@ -44,17 +44,34 @@ node scripts/run.mjs pnpm run test:browser:deep
 node scripts/run.mjs pnpm pack --pack-destination artifacts/release
 ```
 
-prepare 脚本在打包前构建 lib/index.js 和官方 ModuleLoader 浏览器入口 lib/client.js。发布包由 package.json 的 files 清单限定，不包含测试辅助接口、运行资料、缓存或登录凭据。
+prepack 脚本在打包前构建 lib/index.js 和官方 ModuleLoader 浏览器入口 lib/client.js。发布包由 package.json 的 files 清单限定，不包含测试辅助接口、运行资料、缓存或登录凭据。
 
 ## 从 GitHub 源码安装
 
 推荐使用 README 中的预构建 Release 包。需要直接安装源码时，可以固定版本：
 
 ```sh
-dsh plugin --profile web add github:xinyang20/dsh-project-space#v0.2.0
+dsh plugin --profile web add github:xinyang20/dsh-project-space#v0.3.0
 ```
 
-Git 依赖的 prepare 脚本需要构建授权。首次安装如果被阻止，请按正在执行的 pnpm 打印的提示，将确切包键加入该 profile 的 pnpm-workspace.yaml：本项目使用的 pnpm 10.33.2 使用 onlyBuiltDependencies，支持 allowBuilds 的较新版本使用 allowBuilds，然后重新安装。授权前请检查代码；prepare 会在宿主机器运行，不能依赖 agent 沙箱。具体机制见 [DSH 官方打包文档](https://deepseek-harness.github.io/deepseek-harness/develop/basic/publish)，配置字段以实际 pnpm 版本的提示为准。
+从 v0.3.0 起，Git 标签包含构建后的 lib/index.js 和 lib/client.js。修改源码后请运行 pnpm run check 并同步提交这两个文件。旧标签仍需要构建权限，回退时优先用 Release 里的预构建包。
+
+## DSH 兼容性检查
+
+使用真实 Chrome 运行以下命令。基线使用开发依赖，其他版本安装在 .runtime/hosts 下。每次验收都新建隔离 profile 并在结束后关闭宿主。
+
+```sh
+pnpm --silent run check:host discover
+pnpm run check:host test 0.2.3-alpha.2
+pnpm run check:host test 0.2.3-alpha.4
+pnpm run check:host test 0.3.0-rc.1
+DSH_CHECK_BROWSER=1 DSH_INSTALL_RELEASE=0.2.0 pnpm run verify-package .runtime/dist
+DSH_CHECK_BROWSER=1 DSH_REJECT_RELEASE=0.2.0 pnpm run verify-package .runtime/dist .runtime/hosts/0.3.0-rc.1/node_modules/@deepseek-ai/dsh
+```
+
+常规测试模拟 GitHub 查询失败和重试。最后两条命令会访问真实 GitHub Releases，在隔离 profile 中分别验证降级和宿主拒绝。发布后可将 DSH_INSTALL_RELEASE 设为当前版本复测重装。
+
+北京时间每天 10:17、手动触发和 main 的相关变更均会启动兼容性工作流。仅在临时检出目录运行 pnpm run check:host propose <版本>，再用 test 验证。报告任务从独立检出目录重建 package.json，测试通过后为超范围版本创建候选 PR，维护者负责审核、合并和发版。失败时复用或创建 Issue。如果仓库禁止自动创建 PR，Issue 中会提供分支比较链接。
 
 ## 接口与发现
 

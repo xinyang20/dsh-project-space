@@ -3,14 +3,15 @@ import assert from 'node:assert/strict';
 import { readFile, writeFile, mkdir } from 'node:fs/promises';
 import path from 'node:path';
 
-const root = 'http://127.0.0.1:39393';
-const log = await readFile('.runtime/dsh-server.log', 'utf8');
-const loginUrl = log.match(/http:\/\/127\.0\.0\.1:39393\/\?token=[^\s]+/)![0];
+const fixtureRoot = process.env.DSH_SPACE_TEST_ROOT ?? '.runtime/fixtures';
+const log = await readFile(process.env.DSH_SPACE_SERVER_LOG ?? '.runtime/dsh-server.log', 'utf8');
+const loginUrl = log.match(/http:\/\/127\.0\.0\.1:\d+\/\?token=[^\s]+/)![0];
+const root = new URL(loginUrl).origin;
 const login = await fetch(loginUrl, { redirect: 'manual' });
 const cookie = login.headers.getSetCookie().map(value => value.split(';')[0]).join('; ');
 assert.ok(cookie);
 const hostFetch = (url: string, init: RequestInit = {}) => fetch(url, { ...init, headers: { ...init.headers, Cookie: cookie } });
-const manifest = JSON.parse(await readFile('.runtime/fixtures/manifest.json', 'utf8')) as { workspaceId: string; sessionId: string; path: string }[];
+const manifest = JSON.parse(await readFile(path.join(fixtureRoot, 'manifest.json'), 'utf8')) as { workspaceId: string; sessionId: string; path: string }[];
 async function tool(name: string, args: Record<string, unknown> = {}, project = 0) {
   const response = await hostFetch(`${root}/dsh-space-test/tool`, { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ name, arguments: args, project }) });
   assert.equal(response.status, 200); return await response.json() as { value?: string; content?: { type: string; text?: string; attachment?: unknown }[]; isError?: boolean; error?: unknown };
@@ -26,7 +27,7 @@ test('official ToolRuntime registers a deliverable and lists/reads it with its r
   const other = await tool('space_read_resource', { id: resource.id }, 1); assert.ok(other.isError || other.error || JSON.stringify(other).includes('RESOURCE_NOT_FOUND'));
 });
 test('image reading returns a durable DSH image attachment through the official ToolRuntime', async () => {
-  const bytes = await readFile('.runtime/fixtures/reference-board.png');
+  const bytes = await readFile('tests/fixtures/reference-board.png');
   const response = await hostFetch(`${root}/dsh-space/api/upload`, { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ workspaceId: manifest[0].workspaceId, name: 'tool-image.png', base64: bytes.toString('base64'), role: 'input' }) }); assert.equal(response.status, 201);
   const resource = await response.json() as { id: string }; const read = await tool('space_read_resource', { id: resource.id });
   assert.equal(read.isError, false, JSON.stringify(read)); assert.equal(read.content?.[0]?.type, 'image'); assert.ok(read.content?.[0]?.attachment);
@@ -36,7 +37,7 @@ test('real DSH host exposes safe resource previews and denies source-session cro
   assert.equal((await upload('wrong.txt', 'test', manifest[1].sessionId)).status, 400);
   const response = await upload('reference.md', '# 用户提供的参考资料', manifest[0].sessionId); assert.equal(response.status, 201);
   const r = await response.json() as { id: string }; const result = await tool('space_read_resource', { id: r.id }); assert.match(JSON.stringify(result), /用户提供/);
-  await mkdir('test-results/host', { recursive: true }); await writeFile('test-results/host/runtime.json', JSON.stringify({ officialVersion: JSON.parse(await readFile('node_modules/@deepseek-ai/dsh/package.json', 'utf8')).version, workspaceId: manifest[0].workspaceId, tools: ['space_add_resource', 'space_list_resources', 'space_read_resource'], passed: true }, null, 2));
+  await mkdir('test-results/host', { recursive: true }); await writeFile('test-results/host/runtime.json', JSON.stringify({ officialVersion: process.env.DSH_EXPECT_VERSION ?? JSON.parse(await readFile('node_modules/@deepseek-ai/dsh/package.json', 'utf8')).version, workspaceId: manifest[0].workspaceId, tools: ['space_add_resource', 'space_list_resources', 'space_read_resource'], passed: true }, null, 2));
 });
 test('resource routes require the official DSH browser session cookie', async () => {
   assert.equal((await fetch(`${root}/dsh-space/api/workspaces`)).status, 401);
