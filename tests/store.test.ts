@@ -13,6 +13,32 @@ async function fixture(maxFileBytes = 1024 * 1024) {
   return { a, b, dataDir, options, store: new SpaceStore(options) };
 }
 const code = (expected: string) => (error: unknown) => error instanceof SpaceError && error.code === expected;
+test('changing the main directory cannot redirect a registration to a namesake or break uploads', async () => {
+  const f = await fixture();
+  await writeFile(path.join(f.a, 'report.md'), 'original');
+  await writeFile(path.join(f.b, 'report.md'), 'different');
+  const input = { workspaceId: 'a', path: 'report.md', role: 'output' as const };
+  const record = await f.store.register(input);
+  const copy = await f.store.upload({ workspaceId: 'a', name: 'copy.txt', role: 'input', base64: 'YQ==' });
+  const moved = new SpaceStore({ ...f.options, workspace: async id => ({ id, title: id, cwd: f.b }) });
+  await assert.rejects(moved.read('a', record.id), code('PATH_OUTSIDE_WORKSPACE'));
+  assert.equal((await moved.list('a')).find(r => r.id === record.id)?.status, 'missing');
+  assert.equal((await moved.read('a', copy.id)).bytes.toString(), 'a');
+  assert.notEqual((await moved.register(input)).id, record.id);
+  assert.equal((await f.store.read('a', record.id)).bytes.toString(), 'original');
+});
+test('relative registrations from earlier versions still read and deduplicate', async () => {
+  const f = await fixture();
+  const input = { workspaceId: 'a', path: 'report.md', role: 'output' as const };
+  await writeFile(path.join(f.a, input.path), 'before');
+  const record = await f.store.register(input);
+  const file = path.join(f.dataDir, 'spaces/a/index.json');
+  const index = JSON.parse(await readFile(file, 'utf8'));
+  index.resources[0].storedPath = input.path;
+  await writeFile(file, JSON.stringify(index));
+  assert.equal((await f.store.read('a', record.id)).bytes.toString(), 'before');
+  assert.equal((await f.store.register(input)).id, record.id);
+});
 test('workspace isolation, source attribution and restart persistence', async () => {
   const f = await fixture(); await writeFile(path.join(f.a, 'report.md'), '# report');
   const resource = await f.store.register({ workspaceId: 'a', path: 'report.md', role: 'output', sourceSessionId: 'session-a' });

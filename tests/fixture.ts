@@ -20,6 +20,14 @@ export async function apply(ctx: Context): Promise<void> {
     const handle = await ctx.agents.create({ sessionId: SessionId(randomUUID()), meta: { cwd: projects[i] } });
     agents.push(handle.agent);
     await workspace.attachSession(handle.agent.session.id);
+    // In DSH 0.4 two workspaces can share a main directory while the second
+    // session keeps its original cwd. Neither path identifies its owner.
+    if (i === 1 && 'defaultEnvironmentId' in workspace) {
+      const registry = ctx.workspaceRegistry as typeof ctx.workspaceRegistry & {
+        environments: { setResources(id: unknown, resources: { kind: 'dir'; path: string }[]): Promise<unknown> };
+      };
+      await registry.environments.setResources(workspace.defaultEnvironmentId, projects.map(path => ({ kind: 'dir', path })));
+    }
     ctx.effect(() => () => handle.dispose());
     result.push({ workspaceId: workspace.id, sessionId: handle.agent.session.id, path: projects[i] });
   }

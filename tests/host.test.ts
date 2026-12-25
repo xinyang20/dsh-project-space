@@ -26,6 +26,19 @@ test('official ToolRuntime registers a deliverable and lists/reads it with its r
   const read = await tool('space_read_resource', { id: resource.id }); assert.match(JSON.stringify(read), /设计研究/);
   const other = await tool('space_read_resource', { id: resource.id }, 1); assert.ok(other.isError || other.error || JSON.stringify(other).includes('RESOURCE_NOT_FOUND'));
 });
+test('the second session uses its own library even on a shared main directory', async () => {
+  const spaces = await hostFetch(`${root}/dsh-space/api/workspaces`).then(r => r.json()) as { id: string; cwd: string }[];
+  const [first, second] = manifest.map(project => spaces.find(w => w.id === project.workspaceId)!);
+  assert.equal(first.cwd, manifest[0].path);
+  if (process.env.DSH_EXPECT_VERSION?.startsWith('0.4.')) assert.equal(second.cwd, first.cwd);
+  await writeFile(path.join(second.cwd, 'second.md'), 'second');
+  const added = await tool('space_add_resource', { path: path.join(second.cwd, 'second.md'), role: 'output' }, 1);
+  assert.equal(added.isError, false, JSON.stringify(added));
+  const resource = JSON.parse(added.value!);
+  assert.equal(resource.workspaceId, second.id);
+  assert.equal(resource.sourceSessionId, manifest[1].sessionId);
+  assert.equal((await tool('space_read_resource', { id: resource.id }, 0)).isError, true);
+});
 test('image reading returns a durable DSH image attachment through the official ToolRuntime', async () => {
   const bytes = await readFile('tests/fixtures/reference-board.png');
   const response = await hostFetch(`${root}/dsh-space/api/upload`, { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ workspaceId: manifest[0].workspaceId, name: 'tool-image.png', base64: bytes.toString('base64'), role: 'input' }) }); assert.equal(response.status, 201);

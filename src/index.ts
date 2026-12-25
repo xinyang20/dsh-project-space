@@ -13,12 +13,24 @@ import { API, type SpaceInfo } from './shared.js';
 import type { ImageAttachmentRef, ImageMediaType } from '@deepseek-ai/dsh-attachment';
 
 export const inject = ['webServer', 'workspaceRegistry', 'sessionPersistence', 'tools', 'attachments'];
+// DSH 0.4 separates workspace membership from a session's working directory.
+interface EnvironmentRegistry {
+  environments: { mainDirectory(id: string): string };
+  resolveBySession(id: SessionId): { id: string } | undefined;
+}
 export function apply(ctx: Context): void {
-  const workspaces = (): SpaceInfo[] => ctx.workspaceRegistry.list().map(w => ({ id: w.id, title: w.title, cwd: w.path }));
+  const registry = ctx.workspaceRegistry as typeof ctx.workspaceRegistry & Partial<EnvironmentRegistry>;
+  function info(w: { id: string; title: string; path?: string; defaultEnvironmentId?: string }): SpaceInfo {
+    const cwd = w.defaultEnvironmentId ? registry.environments?.mainDirectory(w.defaultEnvironmentId) : w.path;
+    if (!cwd || !path.isAbsolute(cwd)) throw new SpaceError('NO_DIRECTORY', '工作区缺少可用的主目录。');
+    return { id: w.id, title: w.title, cwd };
+  }
+  const workspaces = (): SpaceInfo[] => registry.list().map(info);
   const store = new SpaceStore({
     dataDir: path.join(resolveDshHome(), 'dsh-project-space'),
-    workspace: async id => { const w = ctx.workspaceRegistry.get(WorkspaceId(id)); return w ? { id: w.id, title: w.title, cwd: w.path } : undefined; },
+    workspace: async id => { const w = registry.get(WorkspaceId(id)); return w ? info(w) : undefined; },
     sourceSession: async (id, workspace) => {
+      if (registry.resolveBySession) return registry.resolveBySession(id as SessionId)?.id === workspace.id;
       const snapshot = await ctx.sessionPersistence.stat(id as SessionId);
       if (!snapshot?.header.cwd) return false;
       return (await realpath(snapshot.header.cwd)) === workspace.cwd;
@@ -30,16 +42,20 @@ export function apply(ctx: Context): void {
   async function target(exec: ToolRunContext): Promise<{ workspaceId: string; sourceSessionId: string }> {
     if (!exec.agent) throw new SpaceError('NO_SESSION', '该工具需要工作区会话。');
     const session = exec.agent.session;
-    if (!session.header.cwd) throw new SpaceError('NO_WORKSPACE', '请先进入已登记的工作区。');
-    const cwd = await realpath(session.header.cwd);
-    const workspace = workspaces().find(w => w.cwd === cwd);
-    if (!workspace) throw new SpaceError('NO_WORKSPACE', '当前会话目录尚未登记为工作区。');
-    return { workspaceId: workspace.id, sourceSessionId: session.id };
+    let workspaceId: string | undefined;
+    if (registry.resolveBySession) {
+      workspaceId = registry.resolveBySession(session.id)?.id;
+    } else if (session.header.cwd) {
+      const cwd = await realpath(session.header.cwd);
+      workspaceId = workspaces().find(w => w.cwd === cwd)?.id;
+    }
+    if (!workspaceId) throw new SpaceError('NO_WORKSPACE', '当前会话尚未加入工作区。');
+    return { workspaceId, sourceSessionId: session.id };
   }
   const output = { schema: { type: 'string' as const }, render: (_args: unknown, value: string) => [{ type: 'text' as const, text: value }] };
   ctx.effect(() => ctx.tools.register(defineTool({
     name: 'space_add_resource', description: 'Register an existing file in the current workspace resource library. Use after producing a document, image, PDF or other deliverable. Registration never copies, moves or deletes the workspace file.',
-    parameters: { path: { type: 'string', required: true, description: 'File path inside the current workspace.' }, role: { type: 'string', enum: ['input', 'output'], required: true } }, output,
+    parameters: { path: { type: 'string', required: true, description: 'Path inside the workspace main directory. Use an absolute path if your session runs in another directory.' }, role: { type: 'string', enum: ['input', 'output'], required: true } }, output,
     execute: async (args, exec) => JSON.stringify(await store.register({ ...await target(exec), path: args.path, role: args.role })),
   })));
   ctx.effect(() => ctx.tools.register(defineTool({

@@ -9,6 +9,7 @@ import type {} from '@deepseek-ai/dsh-client-ui-conversation/client';
 import type {} from '@deepseek-ai/dsh-client-locale/client';
 import type {} from '@deepseek-ai/dsh-client-ui-renderer/client';
 import type {} from '@deepseek-ai/dsh-api-session-controller/client';
+import type {} from '@deepseek-ai/dsh-api-workspace-controller/client';
 import type { SessionId } from '@deepseek-ai/dsh-session/types';
 import type { WorkspaceId } from '@deepseek-ai/dsh-workspace/types';
 import type { Resource, ResourceRole } from '../shared.js';
@@ -25,7 +26,7 @@ declare module '@deepseek-ai/dsh-client-ui-slots' { interface LocaleNamespaceMap
 declare module '@deepseek-ai/dsh-api-session-controller/client' { interface SessionReferenceSourceMap { spaceResource: unknown } }
 declare const __SPACE_VERSION__: string;
 const PANEL = pluginId as MainPanelId;
-export const inject = ['slots', 'layout', 'locale', 'sessions', 'uiWorkspace', 'conversation', 'uiSession'];
+export const inject = ['slots', 'layout', 'locale', 'sessions', 'workspaces', 'uiWorkspace', 'conversation', 'uiSession'];
 function SpaceIcon(props: PropsRuntime<'sidebar.panellist'>) { return <svg width={props.size} height={props.size} viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.6" aria-hidden="true"><path d="M3 7h7l2 2h9v11H3z" /><path d="M3 7V4h7l2 3h7v2" /></svg>; }
 interface Actions { load: (id?: string) => Promise<void>; register: Library['register']; upload: Library['upload']; remove: Library['remove'] }
 // The component derives both injected actions and framework selector hooks from the registration face.
@@ -38,7 +39,11 @@ export function apply(ctx: Context): void {
   const library = new Library();
   ctx.effect(() => () => library.dispose());
   const current = () => Object.values(ctx.sessions.list.getSnapshot().byId).find(row => (row.retainedBy.mainView ?? 0) > 0);
-  const sourceSession = () => { const row = current(); const workspace = library.getSnapshot().workspaces.find(w => w.id === library.getSnapshot().workspaceId); return row?.cwd === workspace?.cwd ? row?.id : undefined; };
+  const currentIn = (workspaceId: string) => {
+    const row = current();
+    const workspace = ctx.workspaces.list.getSnapshot().items.find(w => w.workspaceId === workspaceId);
+    return row && workspace?.sessionIds.includes(row.id) ? row.id : undefined;
+  };
   const insert = (id: SessionId, resource: Resource): void => {
     const scope = ctx.sessions.scope(id);
     if (!scope) throw new Error('会话尚未准备好，请稍后重试。');
@@ -50,14 +55,14 @@ export function apply(ctx: Context): void {
     input.setDraft(snapshot.draft + text);
   };
   const face: Face = {
-    hooks: { library }, sourceSession,
+    hooks: { library }, sourceSession: () => currentIn(library.getSnapshot().workspaceId),
     load: id => library.load(id), register: (file, role: ResourceRole, session) => library.register(file, role, session), upload: (file, role, session) => library.upload(file, role, session), remove: resource => library.remove(resource),
     reuse: async resource => {
       try {
         const workspace = library.getSnapshot().workspaces.find(w => w.id === resource.workspaceId);
         if (!workspace) throw new Error('工作区已移除。');
-        const row = current();
-        if (row?.cwd === workspace.cwd) { insert(row.id, resource); ctx.layout.selectPanel(null); ctx.conversation.input.for(ctx.sessions.scope(row.id)!).focus(); }
+        const id = currentIn(workspace.id);
+        if (id) { insert(id, resource); ctx.layout.selectPanel(null); ctx.conversation.input.for(ctx.sessions.scope(id)!).focus(); }
         else await ctx.uiWorkspace.openWorkspace(resource.workspaceId as WorkspaceId, id => insert(id, resource));
       } catch (error) { library.error(error); }
     },

@@ -51,7 +51,7 @@ prepack 脚本在打包前构建 lib/index.js 和官方 ModuleLoader 浏览器�
 推荐使用 README 中的预构建 Release 包。需要直接安装源码时，可以固定版本：
 
 ```sh
-dsh plugin --profile web add github:xinyang20/dsh-project-space#v0.3.0
+dsh plugin --profile web add github:xinyang20/dsh-project-space#v0.3.1
 ```
 
 从 v0.3.0 起，Git 标签包含构建后的 lib/index.js 和 lib/client.js。修改源码后请运行 pnpm run check 并同步提交这两个文件。旧标签仍需要构建权限，回退时优先用 Release 里的预构建包。
@@ -65,6 +65,8 @@ pnpm --silent run check:host discover
 pnpm run check:host test 0.2.3-alpha.2
 pnpm run check:host test 0.2.3-alpha.4
 pnpm run check:host test 0.3.0-rc.1
+pnpm run check:host test 0.3.0-rc.5
+pnpm run check:host test 0.4.0-alpha.1
 DSH_CHECK_BROWSER=1 DSH_INSTALL_RELEASE=0.2.0 pnpm run verify-package .runtime/dist
 DSH_CHECK_BROWSER=1 DSH_REJECT_RELEASE=0.2.0 pnpm run verify-package .runtime/dist .runtime/hosts/0.3.0-rc.1/node_modules/@deepseek-ai/dsh
 ```

@@ -1,5 +1,11 @@
 # Changelog
 
+## 0.3.1 — 2026-12-25
+
+- Support DSH Web 0.4 starting at 0.4.0-alpha.1. Use the default environment's main directory for file registration and session membership for library selection.
+- Keep resource lists, source sessions and conversation drafts separate when workspaces share a directory.
+- Pin new workspace file registrations to their original paths. Earlier relative records and uploaded copies remain readable.
+
 ## 0.3.0 — 2026-12-12
 
 - Support DSH Web starting at 0.2.3-alpha.2 in the 0.2 line and 0.3.0-rc.1 in the 0.3 line.

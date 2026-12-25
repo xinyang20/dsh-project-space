@@ -7,8 +7,8 @@ const manifest = JSON.parse(readFileSync('package.json', 'utf8'));
 const range = manifest.engines.dsh;
 
 test('host bounds match the tested generations, DSH peers and fixed baseline', () => {
-  for (const version of ['0.2.3-alpha.2', '0.2.3-alpha.4', '0.3.0-rc.1', '0.3.0']) assert.ok(supports(range, version));
-  for (const version of ['0.2.0-rc.2', '0.2.3-alpha.1', '0.3.0-alpha.1', '0.3.0-rc.0']) assert.ok(!supports(range, version));
+  for (const version of ['0.2.3-alpha.2', '0.2.3-alpha.4', '0.3.0-rc.1', '0.3.0', '0.4.0-alpha.1', '0.4.0']) assert.ok(supports(range, version));
+  for (const version of ['0.2.0-rc.2', '0.2.3-alpha.1', '0.3.0-alpha.1', '0.3.0-rc.0', '0.4.0-alpha.0']) assert.ok(!supports(range, version));
   const last = range.split(' || ').at(-1).split('<').at(-1);
   assert.ok(!supports(range, last));
   assert.ok(!supports(range, last.replace('-0', '-alpha.1')));

@@ -126,10 +126,12 @@ export class SpaceStore {
       const file = await this.checked(workspace.cwd, input.path);
       const relative = path.relative(workspace.cwd, file);
       const index = await this.index(input.workspaceId);
-      const duplicate = index.resources.find(r => r.origin === 'workspace' && r.storedPath === relative && r.role === input.role);
+      // Older indexes stored relative paths. Pin new records to the actual file
+      // so an environment change cannot silently substitute a namesake.
+      const duplicate = index.resources.find(r => r.origin === 'workspace' && path.resolve(workspace.cwd, r.storedPath) === file && r.role === input.role);
       if (duplicate) return this.public(duplicate, workspace);
       const info = await stat(file);
-      const resource: StoredResource = { id: randomUUID(), workspaceId: input.workspaceId, name: path.basename(file), role: input.role, ...classify(file), size: info.size, addedAt: new Date().toISOString(), ...(input.sourceSessionId ? { sourceSessionId: input.sourceSessionId } : {}), path: relative, storedPath: relative, origin: 'workspace', modifiedAt: info.mtimeMs };
+      const resource: StoredResource = { id: randomUUID(), workspaceId: input.workspaceId, name: path.basename(file), role: input.role, ...classify(file), size: info.size, addedAt: new Date().toISOString(), ...(input.sourceSessionId ? { sourceSessionId: input.sourceSessionId } : {}), path: relative, storedPath: file, origin: 'workspace', modifiedAt: info.mtimeMs };
       index.resources.unshift(resource);
       await this.save(input.workspaceId, index);
       return this.public(resource, workspace);

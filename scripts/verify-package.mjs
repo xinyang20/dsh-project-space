@@ -116,7 +116,7 @@ try {
       console.log('Verified installed version ' + active.version);
     }
   }
-  console.log(JSON.stringify({ runtime: runtime.version, package: installed.version, installed: true, exemption: false, clientDiscovered: true, hostTests: 6 }));
+  console.log(JSON.stringify({ runtime: runtime.version, package: installed.version, installed: true, exemption: false, clientDiscovered: true, hostTestsPassed: true }));
 } finally {
   child.kill('SIGTERM');
   const timeout = setTimeout(() => child.kill('SIGKILL'), 5000);

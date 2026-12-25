@@ -46,6 +46,13 @@ export async function checkBrowser(origin, cookie, projects, current) {
     await button('预览 report.md').click();
     await page.getByRole('dialog').getByRole('button', { name: '引用到对话' }).click();
     await page.getByRole('textbox').filter({ hasText: 'space_read_resource' }).waitFor();
+    await button('项目资源').click();
+    await library.getByLabel('工作区', { exact: true }).selectOption(projects[1].workspaceId);
+    await button('预览 second.md').click();
+    await page.getByRole('dialog').getByRole('button', { name: '引用到对话' }).click();
+    const secondDraft = page.getByRole('textbox').filter({ hasText: 'second.md' });
+    await secondDraft.waitFor();
+    assert.doesNotMatch(await secondDraft.innerText(), /report\.md/);
     await button('账号菜单').click();
     await page.getByRole('menuitem', { name: '设置', exact: true }).click();
     await page.getByRole('dialog').getByRole('button', { name: '项目资源', exact: true }).click();
