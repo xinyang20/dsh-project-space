@@ -72,7 +72,7 @@ export function apply(ctx: Context): void {
   ctx.slots.inject('main', () => ctx.slots.register({ name: 'main', key: PANEL, locale: 'dsh-space', inject: () => face }, Page));
   ctx.slots.inject('sidebar.panellist', () => ctx.slots.register({ name: 'sidebar.panellist', id: PANEL, order: 35, label: () => ctx.locale.bind('dsh-space')('panel') }, SpaceIcon));
   const updater = createUpdater(__SPACE_VERSION__);
-  connectPluginManager(ctx, updater.connect);
+  connectPluginManager(ctx, updater);
   ctx.slots.inject('settings.section', () => ctx.slots.register({
     name: 'settings.section', id: pluginId, order: 110, locale: 'dsh-space',
     label: () => ctx.locale.bind('dsh-space')('panel'), inject: () => ({ updater }),

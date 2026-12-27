@@ -1,5 +1,11 @@
 # Changelog
 
+## 0.3.2 — 2026-12-27
+
+- Install `dsh-project-space` from npm and manage updates through DSH's plugin details. GitHub release archives remain available for manual installs.
+- Support Cordis 4.3 and DSH 0.4.0-rc.1. Keep historical exclusions while removing the upper bound for future DSH releases.
+- Test the published npm package daily. Verify workspace isolation, draft reuse and native plugin navigation.
+
 ## 0.3.1 — 2026-12-25
 
 - Support DSH Web 0.4 starting at 0.4.0-alpha.1. Use the default environment's main directory for file registration and session membership for library selection.

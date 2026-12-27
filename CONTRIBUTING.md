@@ -51,7 +51,7 @@ prepack 脚本在打包前构建 lib/index.js 和官方 ModuleLoader 浏览器�
 推荐使用 README 中的预构建 Release 包。需要直接安装源码时，可以固定版本：
 
 ```sh
-dsh plugin --profile web add github:xinyang20/dsh-project-space#v0.3.1
+dsh plugin --profile web add github:xinyang20/dsh-project-space#v0.3.2
 ```
 
 从 v0.3.0 起，Git 标签包含构建后的 lib/index.js 和 lib/client.js。修改源码后请运行 pnpm run check 并同步提交这两个文件。旧标签仍需要构建权限，回退时优先用 Release 里的预构建包。
@@ -67,13 +67,18 @@ pnpm run check:host test 0.2.3-alpha.4
 pnpm run check:host test 0.3.0-rc.1
 pnpm run check:host test 0.3.0-rc.5
 pnpm run check:host test 0.4.0-alpha.1
-DSH_CHECK_BROWSER=1 DSH_INSTALL_RELEASE=0.2.0 pnpm run verify-package .runtime/dist
-DSH_CHECK_BROWSER=1 DSH_REJECT_RELEASE=0.2.0 pnpm run verify-package .runtime/dist .runtime/hosts/0.3.0-rc.1/node_modules/@deepseek-ai/dsh
+pnpm run check:host test 0.4.0-rc.1
+pnpm run check:host verify 0.4.0-rc.1 npm 0.3.2
+pnpm run check:host verify 0.4.0-rc.1 github 0.3.2
 ```
 
-常规测试模拟 GitHub 查询失败和重试。最后两条命令会访问真实 GitHub Releases，在隔离 profile 中分别验证降级和宿主拒绝。发布后可将 DSH_INSTALL_RELEASE 设为当前版本复测重装。
+北京时间每天 10:17 解析 npm latest 并安装确切版本。PR 和主分支改动验证源码候选包。手动检查可选择 npm、GitHub 附件或本地构建。失败按宿主和来源报告，复测通过后关闭对应 Issue。检查不改动插件兼容范围。
 
-北京时间每天 10:17、手动触发和 main 的相关变更均会启动兼容性工作流。仅在临时检出目录运行 pnpm run check:host propose <版本>，再用 test 验证。报告任务从独立检出目录重建 package.json，测试通过后为超范围版本创建候选 PR，维护者负责审核、合并和发版。失败时复用或创建 Issue。如果仓库禁止自动创建 PR，Issue 中会提供分支比较链接。
+## 双渠道发布
+
+更新版本、变更记录和构建文件。运行 `pnpm pack --pack-destination .runtime/dist`、`pnpm exec node scripts/inspect-package.mjs v0.3.2` 和 `pnpm run check:host verify 0.4.0-rc.1 candidate`。准备好上版与当前版的两个本地压缩包后，可用 `pnpm exec node scripts/registry-test.mjs 0.3.1` 验证隔离注册表升级和资源保留。
+
+GitHub Release 草稿与 npm 共用同一份已验证的压缩包。确认 npm 标签、附件和 DSH 原生更新来源后再公开 GitHub Release。自动发布要求预先配置 npm Trusted Publishing、GitHub 的 npm 环境与受保护版本标签，并将仓库变量 NPM_TRUSTED_PUBLISHING 设为 enabled。未启用时由维护者手动发布。
 
 ## 接口与发现
 

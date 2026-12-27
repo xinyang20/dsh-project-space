@@ -1,3 +1,4 @@
+import semver from 'semver';
 import assert from 'node:assert/strict';
 import { build } from 'esbuild';
 import { spawn, execFileSync } from 'node:child_process';
@@ -13,17 +14,29 @@ if (process.env.DSH_EXPECT_VERSION) assert.equal(runtime.version, process.env.DS
 if (!process.argv[3]) assert.equal(runtime.version, manifest.devDependencies['@deepseek-ai/dsh']);
 const cli = path.join(runtimeDirectory, runtime.bin.dsh);
 let source = process.argv[2] ?? `.runtime/dist/${manifest.name}-${manifest.version}.tgz`;
-if (!source.startsWith('github:') && !source.startsWith('https://')) {
+const expected = process.env.DSH_PACKAGE_VERSION ?? manifest.version;
+assert.equal(semver.valid(expected), expected);
+const registry = source === manifest.name + '@' + expected;
+if (!registry && !source.startsWith('github:') && !source.startsWith('https://')) {
   source = path.resolve(root, source);
   if ((await stat(source)).isDirectory()) source = path.join(source, `${manifest.name}-${manifest.version}.tgz`);
   await access(source);
 }
 await mkdir(path.join(root, '.runtime/package-check'), { recursive: true });
 const directory = await mkdtemp(path.join(root, '.runtime/package-check/run-'));
+// Prevent Node package self-references in the checkout from shadowing the installed plugin.
+await writeFile(path.join(directory, 'package.json'), JSON.stringify({ name: 'space-verification', private: true }));
 const environment = {
   ...env, DSH_HOME: path.join(directory, 'home'), DSH_EXPECT_VERSION: runtime.version,
   DSH_SPACE_TEST_ROOT: path.join(directory, 'fixtures'), DSH_SPACE_SERVER_LOG: path.join(directory, 'server.log'),
 };
+const registryUrl = process.env.DSH_FIXTURE_REGISTRY;
+if (registryUrl) {
+  assert.match(registryUrl, /^http:\/\/127\.0\.0\.1:\d+\/$/);
+  environment.npm_config_registry = registryUrl;
+  environment.npm_config_userconfig = path.join(directory, 'test.npmrc');
+  await writeFile(environment.npm_config_userconfig, 'registry=' + registryUrl + '\n@deepseek-ai:registry=https://registry.npmjs.org/\nauto-install-peers=false\n');
+}
 const profile = 'package-check';
 const redact = value => value.replace(/token=[^\s]+/g, 'token=[REDACTED]').slice(-12000);
 
@@ -45,17 +58,20 @@ async function run(args) {
 }
 
 await run(['--profile', profile, '--from-default-profile', 'web', '--dump-config']);
-await run(['plugin', '--profile', profile, 'add', source, '--ignore-scripts']);
+await run(['plugin', '--profile', profile, 'add', source, '--ignore-scripts', ...(registryUrl ? ['--registry=' + registryUrl] : [])]);
 const profileDirectory = path.join(environment.DSH_HOME, 'profiles', profile);
 const installedDirectory = path.join(profileDirectory, 'node_modules', manifest.name);
 const installed = JSON.parse(await readFile(path.join(installedDirectory, 'package.json'), 'utf8'));
 assert.equal(installed.name, manifest.name);
-assert.equal(installed.version, manifest.version);
-assert.equal(installed.engines.dsh, manifest.engines.dsh);
+assert.equal(installed.version, expected);
+assert.ok(semver.satisfies(runtime.version, installed.engines.dsh, { includePrerelease: true }));
+if (process.env.DSH_CORDIS) assert.ok(semver.satisfies(process.env.DSH_CORDIS, installed.peerDependencies['@deepseek-ai/cordis']), 'Cordis peer mismatch');
 const profileManifest = JSON.parse(await readFile(path.join(profileDirectory, 'package.json'), 'utf8'));
 assert.equal(profileManifest.dsh.profile.bundles.filter(name => name === manifest.name).length, 1);
+if (registry) assert.ok(semver.satisfies(expected, profileManifest.dependencies[manifest.name]));
 for (const entry of [installed.main, installed.exports['./client']]) {
-  assert.deepEqual(await readFile(path.join(installedDirectory, entry)), await readFile(path.join(root, entry)));
+  await access(path.join(installedDirectory, entry));
+  if (source.startsWith(root + path.sep) && expected === manifest.version) assert.deepEqual(await readFile(path.join(installedDirectory, entry)), await readFile(path.join(root, entry)));
 }
 assert.equal(await access(path.join(profileDirectory, 'compatibility.json')).then(() => true, () => false), false);
 const documents = path.join(directory, 'documents');
@@ -71,8 +87,13 @@ await writeFile(patch, `- target: workspace-controller
       name: ${JSON.stringify(fixture)}
 `);
 
+if (registryUrl) {
+  const config = await readFile(patch, 'utf8');
+  await writeFile(patch, config + '- id: plugin-manager\n  config:\n    registry: ' + registryUrl + '\n    fallbackRegistries: []\n');
+}
+
 const child = spawn(process.execPath, [cli, '--profile', profile, '--patch', patch, '--host', '127.0.0.1', '--port', '0', '--no-open'], {
-  cwd: root, env: environment, stdio: ['ignore', 'pipe', 'pipe'],
+  cwd: profileDirectory, env: environment, stdio: ['ignore', 'pipe', 'pipe'],
 });
 const closed = new Promise(resolve => child.once('close', resolve));
 let output = '';
@@ -104,19 +125,13 @@ try {
   const projects = JSON.parse(await readFile(path.join(environment.DSH_SPACE_TEST_ROOT, 'manifest.json'), 'utf8'));
   if (process.env.DSH_CHECK_BROWSER === '1') {
     const { checkBrowser } = await import('./browser-compatibility.mjs');
-    await checkBrowser(origin, cookie, projects, manifest.version);
-    if (process.env.DSH_INSTALL_RELEASE || process.env.DSH_REJECT_RELEASE) {
+    await checkBrowser(origin, cookie, projects, expected, registry);
+    if (registryUrl) {
       const active = JSON.parse(await readFile(path.join(installedDirectory, 'package.json'), 'utf8'));
-      assert.equal(active.version, process.env.DSH_INSTALL_RELEASE ?? manifest.version);
-      const updatedProfile = JSON.parse(await readFile(path.join(profileDirectory, 'package.json'), 'utf8'));
-      const before = profileManifest.dependencies[manifest.name];
-      const after = updatedProfile.dependencies[manifest.name];
-      if (process.env.DSH_REJECT_RELEASE) assert.equal(after, before);
-      else assert.notEqual(after, before);
-      console.log('Verified installed version ' + active.version);
+      assert.equal(active.version, process.env.DSH_FIXTURE_TARGET);
     }
   }
-  console.log(JSON.stringify({ runtime: runtime.version, package: installed.version, installed: true, exemption: false, clientDiscovered: true, hostTestsPassed: true }));
+  console.log(JSON.stringify({ runtime: runtime.version, package: installed.version, updatedTo: process.env.DSH_FIXTURE_TARGET, registry, installed: true, exemption: false, clientDiscovered: true, hostTestsPassed: true }));
 } finally {
   child.kill('SIGTERM');
   const timeout = setTimeout(() => child.kill('SIGKILL'), 5000);

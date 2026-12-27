@@ -1,31 +1,27 @@
 import type { Context } from '@deepseek-ai/cordis';
 
-interface Bundle {
+export interface Bundle {
   name: string;
   version?: string;
-  source?: string;
+  update?: string;
   installed: boolean;
   enabled: boolean;
   readOnlyReason?: string;
   error?: unknown;
 }
 type Reply<T> = { ok: true; value: T } | { ok: false };
-interface InstallResult { application: string; error?: { code: string } }
 
 export interface PluginManager {
   listBundles(options?: Record<string, never>): Promise<Reply<Bundle[]>>;
-  installBundle(source: string, options: {
-    expected: { name: string; version: string };
-    requestId: string;
-    enabled: boolean;
-  }): Promise<Reply<InstallResult>>;
 }
 
 // The manager is optional. Losing it must leave the library usable.
-export function connectPluginManager(ctx: Context, connect: (manager: PluginManager) => () => void) {
+export interface Navigation { openBundle(name: string): void }
+export function connectPluginManager(ctx: Context, updater: { connect(manager: PluginManager): () => void; navigateWith(service: Navigation): () => void }) {
+  ctx.inject(['pluginNavigation'], scope => updater.navigateWith((scope as Context & { pluginNavigation: Navigation }).pluginNavigation));
   ctx.inject(['remote', 'remote.pluginManager'], scope => {
     const { remote } = scope as Context & { remote: { pluginManager: PluginManager } };
-    return connect(remote.pluginManager);
+    return updater.connect(remote.pluginManager);
   });
 }
 
