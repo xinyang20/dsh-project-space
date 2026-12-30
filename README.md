@@ -6,7 +6,7 @@
 
 A workspace resource library for DeepSeek Harness: organize, preview and reuse references and deliverables across conversations.
 
-这是独立维护的社区插件。已验证 **DSH Web 0.2.3-alpha.2、0.2.3-alpha.4、0.3.0-rc.5、0.4.0-alpha.3 和 0.4.0-rc.1**，使用官方 Cordis 生命周期、页面插槽和宿主服务。
+这是独立维护的社区插件。已验证 **DSH Web 0.2.3-alpha.2、0.2.3-alpha.4、0.3.0-rc.5、0.4.0-alpha.3、0.4.0-rc.1 和 0.4.1-alpha.1**，使用官方 Cordis 生命周期、页面插槽和宿主服务。
 
 ## 功能
 
@@ -27,7 +27,7 @@ A workspace resource library for DeepSeek Harness: organize, preview and reuse r
 dsh plugin --profile web add dsh-project-space --ignore-scripts
 ```
 
-需要手动安装时，可下载 [v0.3.2 预构建包](https://github.com/xinyang20/dsh-project-space/releases/download/v0.3.2/dsh-project-space-0.3.2.tgz)，或在插件页输入 `github:xinyang20/dsh-project-space#v0.3.2`。
+需要手动安装时，可下载 [v0.3.3 预构建包](https://github.com/xinyang20/dsh-project-space/releases/download/v0.3.3/dsh-project-space-0.3.3.tgz)，或在插件页输入 `github:xinyang20/dsh-project-space#v0.3.3`。
 
 重新启动 DSH，点击左侧“项目资源”。如果使用其他 Web profile，把命令中的 `web` 换成自己的 profile 名称。Release 包已包含构建产物，安装时不需要运行构建脚本。
 

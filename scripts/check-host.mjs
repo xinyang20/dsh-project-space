@@ -1,6 +1,5 @@
 import { existsSync } from 'node:fs';
-import { readFile, writeFile, mkdir, realpath } from 'node:fs/promises';
-import { createRequire } from 'node:module';
+import { readFile, writeFile, mkdir } from 'node:fs/promises';
 import path from 'node:path';
 import { spawnSync } from 'node:child_process';
 import { env } from './run.mjs';
@@ -48,15 +47,12 @@ if (command === 'discover') {
   if (installed.version !== version || (installed.engines?.node && !semver.satisfies(process.version, installed.engines.node))) {
     throw new Error(`DSH ${version} requires Node ${installed.engines?.node}`);
   }
-  const hostRequire = createRequire(await realpath(path.join(host, 'package.json')));
-  const cordis = hostRequire('@deepseek-ai/cordis/package.json').version;
-  console.log('Host:', version, 'Node:', process.version, 'Cordis:', cordis, 'Source:', sources[source]);
   if (command === 'test') {
     run(['run', 'check']);
     run(['pack', '--pack-destination', '.runtime/dist']);
   }
   run(['run', 'verify-package', sources[source], host], {
-    DSH_CHECK_BROWSER: '1', DSH_EXPECT_VERSION: version, DSH_PACKAGE_VERSION: release, DSH_CORDIS: cordis,
+    DSH_CHECK_BROWSER: '1', DSH_EXPECT_VERSION: version, DSH_PACKAGE_VERSION: release,
   });
 } else {
   throw new Error('Use discover, latest, test <host> or verify <host> <candidate|npm|github> <plugin-version>');

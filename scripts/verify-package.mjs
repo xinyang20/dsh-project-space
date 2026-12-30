@@ -1,8 +1,10 @@
 import semver from 'semver';
+import { assertCordisPeer, supports } from './compatibility.mjs';
+import { createRequire } from 'node:module';
 import assert from 'node:assert/strict';
 import { build } from 'esbuild';
 import { spawn, execFileSync } from 'node:child_process';
-import { access, mkdir, mkdtemp, readFile, stat, writeFile } from 'node:fs/promises';
+import { access, mkdir, mkdtemp, realpath, readFile, stat, writeFile } from 'node:fs/promises';
 import path from 'node:path';
 import { env, root } from './run.mjs';
 
@@ -14,6 +16,9 @@ if (process.env.DSH_EXPECT_VERSION) assert.equal(runtime.version, process.env.DS
 if (!process.argv[3]) assert.equal(runtime.version, manifest.devDependencies['@deepseek-ai/dsh']);
 const cli = path.join(runtimeDirectory, runtime.bin.dsh);
 let source = process.argv[2] ?? `.runtime/dist/${manifest.name}-${manifest.version}.tgz`;
+const hostRequire = createRequire(await realpath(path.join(runtimeDirectory, 'package.json')));
+const cordis = hostRequire('@deepseek-ai/cordis/package.json').version;
+console.log('Host:', runtime.version, 'Node:', process.version, 'Cordis:', cordis, 'Source:', source);
 const expected = process.env.DSH_PACKAGE_VERSION ?? manifest.version;
 assert.equal(semver.valid(expected), expected);
 const registry = source === manifest.name + '@' + expected;
@@ -64,8 +69,8 @@ const installedDirectory = path.join(profileDirectory, 'node_modules', manifest.
 const installed = JSON.parse(await readFile(path.join(installedDirectory, 'package.json'), 'utf8'));
 assert.equal(installed.name, manifest.name);
 assert.equal(installed.version, expected);
-assert.ok(semver.satisfies(runtime.version, installed.engines.dsh, { includePrerelease: true }));
-if (process.env.DSH_CORDIS) assert.ok(semver.satisfies(process.env.DSH_CORDIS, installed.peerDependencies['@deepseek-ai/cordis']), 'Cordis peer mismatch');
+assert.ok(supports(installed.engines.dsh, runtime.version));
+assertCordisPeer(installed.peerDependencies?.['@deepseek-ai/cordis'], cordis);
 const profileManifest = JSON.parse(await readFile(path.join(profileDirectory, 'package.json'), 'utf8'));
 assert.equal(profileManifest.dsh.profile.bundles.filter(name => name === manifest.name).length, 1);
 if (registry) assert.ok(semver.satisfies(expected, profileManifest.dependencies[manifest.name]));

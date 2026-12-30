@@ -1,5 +1,10 @@
 # Changelog
 
+## 0.3.3 — 2026-12-30
+
+- Fix the compatibility check for prerelease patches such as Cordis 4.3.1-alpha.1 in DSH 0.4.1-alpha.1. Check the Cordis version resolved by the host against the installed plugin's peer range, including in standalone package verification.
+- Keep existing DSH and Cordis version bounds. Report the host version and peer range on mismatch.
+
 ## 0.3.2 — 2026-12-27
 
 - Install `dsh-project-space` from npm and manage updates through DSH's plugin details. GitHub release archives remain available for manual installs.

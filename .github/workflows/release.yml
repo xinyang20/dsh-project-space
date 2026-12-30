@@ -41,6 +41,7 @@ jobs:
           pnpm pack --pack-destination .runtime/dist
           pnpm exec node scripts/inspect-package.mjs "$GITHUB_REF_NAME"
           pnpm run check:host verify 0.4.0-rc.1 candidate
+          pnpm run check:host verify 0.4.1-alpha.1 candidate
       - uses: actions/upload-artifact@v4
         with:
           name: package
@@ -140,7 +141,7 @@ jobs:
           package-manager-cache: false
       - uses: pnpm/action-setup@v6
       - run: pnpm install --frozen-lockfile --ignore-scripts
-      - run: pnpm run check:host verify 0.4.0-rc.1 npm "${{ needs.prepare.outputs.version }}"
+      - run: pnpm run check:host verify 0.4.1-alpha.1 npm "${{ needs.prepare.outputs.version }}"
 
   publish-github:
     needs: [prepare, verify]

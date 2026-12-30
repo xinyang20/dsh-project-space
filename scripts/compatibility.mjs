@@ -1,7 +1,16 @@
+import assert from 'node:assert/strict';
 import semver from 'semver';
 
 export function supports(range, version) {
   return semver.satisfies(version, range, { includePrerelease: true });
+}
+
+export function assertCordisPeer(range, version) {
+  // DSH may ship a prerelease of a patch within the supported Cordis line.
+  const peer = typeof range === 'string' ? range.trim() : '';
+  const host = typeof version === 'string' ? version.trim() : '';
+  assert.ok(peer && host && supports(peer, host),
+    `Cordis peer mismatch: host=${host || 'missing'}, peer=${peer || 'missing'}`);
 }
 
 export function targetVersions(versions, range, tags = {}) {

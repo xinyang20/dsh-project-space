@@ -1,5 +1,11 @@
 # 测试与验收记录
 
+## 0.3.3 兼容性验证（2026-12-30）
+
+在 DSH Web 0.4.1-alpha.1、Cordis 4.3.1-alpha.1 上使用 npm 已发布的 0.3.2 重现 [Issue #2](https://github.com/xinyang20/dsh-project-space/issues/2)。原检查在安装之后、宿主启动之前报告 Cordis peer mismatch。修正检查后，同一 npm 包在无兼容豁免的隔离环境中通过 7 项宿主测试和 Chrome 检查，包括工作区隔离、文件预览、草稿引用和插件管理入口。
+
+运行 `pnpm run check:host verify 0.4.1-alpha.1 npm 0.3.2` 可复查原组合。23 项自动化测试包括 Cordis 补丁预发布版、版本上下界、缺失值和无效范围。版本范围单测不代表实际运行过每个模拟版本。
+
 ## 0.3.2 兼容性验证（2026-12-27）
 
 Node.js 24.22.3、pnpm 10.33.2 下通过类型检查、构建和 20 项自动化测试。隔离 Web profile 覆盖 DSH 0.2.3-alpha.2、0.2.3-alpha.4、0.3.0-rc.5、0.4.0-alpha.3 和 0.4.0-rc.1。每组运行 7 项宿主测试及 Chrome 操作检查，覆盖资源预览、工作区与草稿隔离、窄屏设置和插件详情跳转。

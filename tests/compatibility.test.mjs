@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
 import { readFileSync } from 'node:fs';
-import { supports, targetVersions } from '../scripts/compatibility.mjs';
+import { assertCordisPeer, supports, targetVersions } from '../scripts/compatibility.mjs';
 
 const manifest = JSON.parse(readFileSync('package.json', 'utf8'));
 const range = manifest.engines.dsh;
@@ -13,6 +13,33 @@ test('host bounds match the tested generations, DSH peers and fixed baseline', (
     if (key.startsWith('@deepseek-ai/dsh-')) assert.equal(value, range);
   }
   assert.equal(manifest.devDependencies['@deepseek-ai/dsh'], '0.2.3-alpha.2');
+});
+
+test('Cordis accepts patch prereleases inside the installed peer range', () => {
+  const peer = manifest.peerDependencies['@deepseek-ai/cordis'];
+  for (const version of ['4.3.0', '4.3.1-alpha.1', '4.3.1-beta.1', '4.3.1-rc.1', '4.3.1']) {
+    assertCordisPeer('~4.3.0', version);
+    assertCordisPeer(peer, version);
+  }
+  assertCordisPeer(peer, '4.2.0-alpha.1');
+});
+
+test('Cordis keeps the lower bounds and rejects the next minor including prereleases', () => {
+  const peer = manifest.peerDependencies['@deepseek-ai/cordis'];
+  for (const version of ['4.2.0-alpha.0', '4.3.0-alpha.1', '4.4.0-alpha.1', '4.4.0']) {
+    assert.throws(() => assertCordisPeer(peer, version), /Cordis peer mismatch/);
+  }
+  assert.throws(() => assertCordisPeer('~4.3.0', '4.4.0-alpha.1'),
+    /Cordis peer mismatch: host=4\.4\.0-alpha\.1, peer=~4\.3\.0/);
+});
+
+test('Cordis requires both a valid host version and a declared range', () => {
+  for (const value of [undefined, null, '', ' ', 42]) {
+    assert.throws(() => assertCordisPeer(value, '4.3.1-alpha.1'), /peer=missing/);
+    assert.throws(() => assertCordisPeer('~4.3.0', value), /host=missing/);
+  }
+  assert.throws(() => assertCordisPeer('invalid', '4.3.0'), /peer=invalid/);
+  assert.throws(() => assertCordisPeer('~4.3.0', 'invalid'), /host=invalid/);
 });
 
 test('discovery keeps minimum, tags, stable and newest per line, skipping excluded versions', () => {
